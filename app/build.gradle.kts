@@ -14,15 +14,14 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "app.chamcong"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.chamcong"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
-        buildConfigField("String", "GITHUB_REPO", "\"nguyenthemanh/ChamCong\"")
+        targetSdk = 36
+        versionCode = 8
+        versionName = "1.0.5"
         buildConfigField("String", "AUTHOR_NAME", "\"Nguyễn Thế Mạnh\"")
         buildConfigField("String", "AUTHOR_URL", "\"https://www.facebook.com/nnguyenthemanh\"")
     }
@@ -89,6 +88,22 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("androidx.window:window:1.3.0")
+    implementation("com.google.android.play:app-update-ktx:2.1.0")
+
+    val firebaseBom = platform("com.google.firebase:firebase-bom:33.7.0")
+    implementation(firebaseBom)
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore")
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    testImplementation("junit:junit:4.13.2")
+}
+
+// Apply only when Firebase Android config is present (per-user Google sync).
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }

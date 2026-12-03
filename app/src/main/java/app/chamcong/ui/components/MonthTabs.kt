@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -34,11 +35,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.chamcong.data.MonthKey
 import app.chamcong.data.SheetLabels
-import app.chamcong.ui.theme.AccentGreen
 import app.chamcong.ui.theme.AccentRed
-import app.chamcong.ui.theme.ChipIdle
+import app.chamcong.ui.theme.DayRowChrome
+import app.chamcong.ui.theme.LocalUiTheme
+import app.chamcong.ui.theme.liquidGlassCapsule
 import app.chamcong.ui.theme.SheetInk
 import app.chamcong.ui.theme.SheetLine
+import app.chamcong.ui.theme.rememberThemeIcons
 
 @Composable
 fun MonthTabs(
@@ -56,6 +59,7 @@ fun MonthTabs(
     deleteConfirm: String = "Delete",
     cancelLabel: String = "Cancel",
     onDeleteMonth: ((MonthKey) -> Unit)? = null,
+    compact: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     var pendingDelete by remember { mutableStateOf<MonthKey?>(null) }
@@ -63,6 +67,10 @@ fun MonthTabs(
     val ordered = remember(months) { months.distinct().sorted() }
     val highlight = if (ordered.contains(selected)) selected else ordered.lastOrNull()
     val listState = rememberLazyListState()
+    val chipPadV = if (compact) 2.dp else 4.dp
+    val chipPadH = if (compact) 8.dp else 10.dp
+    val theme = LocalUiTheme.current
+    val icons = rememberThemeIcons()
 
     // Cuộn tới tab đang chọn — không animate mạnh để tránh nháy khi xóa
     LaunchedEffect(highlight, ordered) {
@@ -73,22 +81,36 @@ fun MonthTabs(
     }
 
     Row(
-        modifier = modifier.padding(horizontal = 4.dp),
+        modifier = modifier
+            .padding(horizontal = 4.dp)
+            .then(if (compact) Modifier.height(36.dp) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onPrev) {
+        if (compact) {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                imageVector = icons.prev,
                 contentDescription = prevLabel,
                 tint = SheetInk,
+                modifier = Modifier
+                    .size(32.dp)
+                    .clickable(onClick = onPrev)
+                    .padding(4.dp),
             )
+        } else {
+            IconButton(onClick = onPrev) {
+                Icon(
+                    imageVector = icons.prev,
+                    contentDescription = prevLabel,
+                    tint = SheetInk,
+                )
+            }
         }
         LazyRow(
             state = listState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             items(
@@ -96,55 +118,120 @@ fun MonthTabs(
                 key = { m -> "${m.year}-${m.month}" },
             ) { month ->
                 val active = month == highlight
+                // Tab chrome follows day-row contract (same family of interaction).
+                val tabShape = when (theme.layout.dayRow) {
+                    DayRowChrome.InsetGrouped -> RoundedCornerShape(percent = 50)
+                    DayRowChrome.SoftBlocks -> RoundedCornerShape(18.dp)
+                    DayRowChrome.GeometricCells -> RoundedCornerShape(4.dp)
+                    DayRowChrome.HairlineRows -> RoundedCornerShape(0.dp)
+                    DayRowChrome.SheetGrid -> RoundedCornerShape(if (compact) 10.dp else 12.dp)
+                }
+                val tabBg = when {
+                    theme.layout.dayRow == DayRowChrome.HairlineRows && active -> Color.Transparent
+                    active -> theme.chipActive
+                    else -> theme.chipIdle
+                }
+                val tabFg = when {
+                    theme.layout.dayRow == DayRowChrome.HairlineRows && active -> theme.ink
+                    active -> theme.accentOn
+                    else -> theme.ink
+                }
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (active) AccentGreen else ChipIdle)
-                        .border(
-                            width = if (active) 0.dp else 1.dp,
-                            color = SheetLine,
-                            shape = RoundedCornerShape(12.dp),
+                        .then(
+                            if (theme.layout.dayRow == DayRowChrome.InsetGrouped) {
+                                Modifier.liquidGlassCapsule(
+                                    shape = tabShape,
+                                    tint = if (active) {
+                                        theme.accent.copy(alpha = 0.55f)
+                                    } else {
+                                        Color.White.copy(alpha = 0.4f)
+                                    },
+                                    elevation = if (active) 8.dp else 3.dp,
+                                )
+                            } else {
+                                Modifier
+                                    .clip(tabShape)
+                                    .background(tabBg)
+                                    .border(
+                                        width = when {
+                                            theme.layout.dayRow == DayRowChrome.HairlineRows && active -> 0.dp
+                                            active && theme.layout.dayRow != DayRowChrome.HairlineRows -> 0.dp
+                                            else -> 1.dp
+                                        },
+                                        color = if (theme.layout.dayRow == DayRowChrome.HairlineRows && active) {
+                                            theme.ink
+                                        } else {
+                                            SheetLine
+                                        },
+                                        shape = tabShape,
+                                    )
+                                    .then(
+                                        if (theme.layout.dayRow == DayRowChrome.HairlineRows && active) {
+                                            Modifier.border(width = 0.dp, color = Color.Transparent)
+                                                .padding(bottom = 2.dp)
+                                                .border(width = 1.5.dp, color = theme.ink)
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                            },
                         )
                         .padding(
-                            start = 10.dp,
-                            end = if (canDelete && active) 2.dp else 10.dp,
-                            top = 4.dp,
-                            bottom = 4.dp,
+                            start = chipPadH,
+                            end = if (canDelete && active) 2.dp else chipPadH,
+                            top = chipPadV,
+                            bottom = chipPadV,
                         ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val glassTab = theme.layout.dayRow == DayRowChrome.InsetGrouped
+                    val fg = when {
+                        glassTab && active -> Color.White
+                        glassTab -> theme.ink
+                        else -> tabFg
+                    }
                     Text(
                         text = sheet.tabLabel(month),
                         modifier = Modifier
                             .clickable { onSelect(month) }
-                            .padding(vertical = 4.dp, horizontal = 2.dp),
-                        color = if (active) Color.White else SheetInk,
+                            .padding(vertical = if (compact) 0.dp else 4.dp, horizontal = 2.dp),
+                        color = fg,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                     )
-                    // X chỉ trên tháng đang chọn — ít nhảy layout khi xóa
                     if (canDelete && active) {
-                        IconButton(
-                            onClick = { pendingDelete = month },
-                            modifier = Modifier.size(28.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = deleteLabel,
-                                tint = Color.White.copy(alpha = 0.95f),
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
+                        Icon(
+                            imageVector = icons.close,
+                            contentDescription = deleteLabel,
+                            tint = fg.copy(alpha = 0.95f),
+                            modifier = Modifier
+                                .size(if (compact) 18.dp else 22.dp)
+                                .clickable { pendingDelete = month }
+                                .padding(2.dp),
+                        )
                     }
                 }
             }
         }
-        IconButton(onClick = onNext) {
+        if (compact) {
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                imageVector = icons.next,
                 contentDescription = nextLabel,
                 tint = SheetInk,
+                modifier = Modifier
+                    .size(32.dp)
+                    .clickable(onClick = onNext)
+                    .padding(4.dp),
             )
+        } else {
+            IconButton(onClick = onNext) {
+                Icon(
+                    imageVector = icons.next,
+                    contentDescription = nextLabel,
+                    tint = SheetInk,
+                )
+            }
         }
     }
 

@@ -31,6 +31,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -39,9 +40,13 @@ import app.chamcong.data.SheetLabelFactory
 import app.chamcong.data.SheetLabels
 import app.chamcong.ui.theme.AccentGreen
 import app.chamcong.ui.theme.ChipIdle
+import app.chamcong.ui.theme.LocalUiTheme
 import app.chamcong.ui.theme.SheetInk
 import app.chamcong.ui.theme.SheetLine
 import app.chamcong.ui.theme.SheetMuted
+import app.chamcong.ui.theme.liquidGlass
+import app.chamcong.ui.theme.themedDialogContainerColor
+import app.chamcong.ui.theme.themedDialogShape
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlin.math.abs
@@ -68,8 +73,12 @@ fun OvertimePickerDialog(
     }
     val previewHhMm = SheetLabelFactory.formatHhMm(hours * 60 + minutes)
 
+    val theme = LocalUiTheme.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = themedDialogContainerColor(),
+        shape = themedDialogShape(),
+        tonalElevation = if (theme.layout.glass) 0.dp else 6.dp,
         title = {
             Text(title, fontWeight = FontWeight.SemiBold, color = SheetInk)
         },
@@ -96,9 +105,20 @@ fun OvertimePickerDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(ChipIdle)
-                        .border(1.dp, SheetLine, RoundedCornerShape(14.dp))
+                        .then(
+                            if (theme.layout.glass) {
+                                Modifier.liquidGlass(
+                                    shape = RoundedCornerShape(16.dp),
+                                    base = Color.White.copy(alpha = 0.4f),
+                                    elevation = 6.dp,
+                                )
+                            } else {
+                                Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(ChipIdle)
+                                    .border(1.dp, SheetLine, RoundedCornerShape(14.dp))
+                            },
+                        )
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
@@ -127,7 +147,11 @@ fun OvertimePickerDialog(
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(hours * 60 + minutes) }) {
-                Text(confirmLabel, color = AccentGreen, fontWeight = FontWeight.SemiBold)
+                Text(
+                    confirmLabel,
+                    color = if (theme.layout.glass) theme.accent else AccentGreen,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         },
         dismissButton = {

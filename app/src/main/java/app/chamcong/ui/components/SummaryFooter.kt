@@ -20,13 +20,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.chamcong.data.AppLanguage
 import app.chamcong.data.MonthSummary
 import app.chamcong.data.PaySettings
 import app.chamcong.data.SheetLabelFactory
 import app.chamcong.data.SheetLabels
 import app.chamcong.ui.i18n.Strings
-import app.chamcong.ui.theme.SummaryBar
+import app.chamcong.ui.theme.LocalUiTheme
+import app.chamcong.ui.theme.SummaryChrome
+import app.chamcong.ui.theme.liquidGlass
 
 enum class SummaryVariant {
     /** Phone cover / bottom bar — horizontal chips. */
@@ -60,12 +61,32 @@ private fun SummaryBarLayout(
     val ui = Strings.of(settings.language)
     val currency = sheet.currencySuffix
     val flagName = flagCaptionForAppLanguage(settings)
-
+    val theme = LocalUiTheme.current
+    val barMod = when (theme.layout.summary) {
+        SummaryChrome.FloatingGlass -> Modifier
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .liquidGlass(
+                shape = RoundedCornerShape(18.dp),
+                base = theme.summaryBar.copy(alpha = 0.72f),
+                elevation = 14.dp,
+            )
+        SummaryChrome.SoftDock -> Modifier
+            .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+            .background(theme.summaryBar)
+        SummaryChrome.GeometricStrip -> Modifier
+            .border(1.dp, theme.accent.copy(alpha = 0.5f))
+            .background(theme.summaryBar)
+        SummaryChrome.MinimalRule -> Modifier
+            .border(width = 0.5.dp, color = theme.line)
+            .background(theme.pageBg)
+        SummaryChrome.BottomBar -> Modifier
+            .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+            .background(theme.summaryBar)
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-            .background(SummaryBar)
+            .then(barMod)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -124,7 +145,11 @@ private fun SummaryBarLayout(
                     netYen = summary.netYen,
                     currency = currency,
                 ),
-                color = Color.White.copy(alpha = 0.65f),
+                color = if (theme.layout.summary == SummaryChrome.MinimalRule) {
+                    theme.muted
+                } else {
+                    theme.summaryOn.copy(alpha = 0.65f)
+                },
                 fontSize = 10.sp,
                 lineHeight = 12.sp,
                 modifier = Modifier.fillMaxWidth(),
@@ -147,12 +172,13 @@ private fun SummaryPanelLayout(
     val ui = Strings.of(settings.language)
     val currency = sheet.currencySuffix
     val flagName = flagCaptionForAppLanguage(settings)
+    val theme = LocalUiTheme.current
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(SummaryBar)
+            .background(theme.summaryBar)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -241,17 +267,46 @@ private fun PanelRow(
 
 @Composable
 private fun SummaryChip(caption: String, value: String) {
+    val theme = LocalUiTheme.current
+    val minimal = theme.layout.summary == SummaryChrome.MinimalRule
+    val shape = when (theme.layout.summary) {
+        SummaryChrome.SoftDock -> RoundedCornerShape(14.dp)
+        SummaryChrome.GeometricStrip -> RoundedCornerShape(2.dp)
+        SummaryChrome.FloatingGlass -> RoundedCornerShape(10.dp)
+        SummaryChrome.MinimalRule -> RoundedCornerShape(0.dp)
+        else -> RoundedCornerShape(8.dp)
+    }
+    val glass = theme.layout.summary == SummaryChrome.FloatingGlass
+    val fg = if (minimal) theme.ink else Color.White
+    val muted = if (minimal) theme.muted else Color.White.copy(alpha = 0.6f)
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color.White.copy(alpha = 0.12f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+            .then(
+                if (glass) {
+                    Modifier.liquidGlass(
+                        shape = RoundedCornerShape(12.dp),
+                        base = Color.White.copy(alpha = 0.18f),
+                        elevation = 4.dp,
+                    )
+                } else {
+                    Modifier
+                        .clip(shape)
+                        .background(
+                            if (minimal) theme.surfaceAlt else Color.White.copy(alpha = 0.12f),
+                        )
+                        .border(
+                            0.5.dp,
+                            if (minimal) theme.line else Color.White.copy(alpha = 0.4f),
+                            shape,
+                        )
+                },
+            )
             .padding(horizontal = 10.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = caption,
-            color = Color.White.copy(alpha = 0.6f),
+            color = muted,
             fontSize = 9.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -259,7 +314,7 @@ private fun SummaryChip(caption: String, value: String) {
         )
         Text(
             text = value,
-            color = Color.White,
+            color = fg,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
@@ -287,16 +342,10 @@ private fun MoneyTiny(
     }
 }
 
+/** Luôn hiện đúng tên cột nhãn đã đặt trong Cài đặt (không ép về «Lái xe»). */
 private fun flagCaptionForAppLanguage(settings: PaySettings): String {
     val raw = settings.flagLabelOff.trim()
         .ifBlank { settings.flagLabelOn.trim() }
-    val uiSheet = SheetLabelFactory.of(settings.language)
-    if (raw.isBlank()) return uiSheet.driving
-    val isBuiltIn = AppLanguage.entries.any { lang ->
-        val s = SheetLabelFactory.of(lang)
-        raw.equals(s.driving, ignoreCase = true) ||
-            raw.equals(s.drivingOn, ignoreCase = true) ||
-            raw.equals(s.colDriving, ignoreCase = true)
-    }
-    return if (isBuiltIn) uiSheet.driving else raw
+    if (raw.isNotBlank()) return raw
+    return SheetLabelFactory.of(settings.sheetLanguage).driving
 }

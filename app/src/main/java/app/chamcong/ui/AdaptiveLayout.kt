@@ -12,9 +12,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -25,8 +28,6 @@ import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import androidx.window.layout.WindowLayoutInfo
 import app.chamcong.ui.theme.SheetLine
-import kotlinx.coroutines.flow.collectLatest
-
 /**
  * Physical / window posture — drives structurally different UIs
  * (cover vs inner fold), not merely font/scale changes.
@@ -67,10 +68,13 @@ val LocalAdaptive = compositionLocalOf {
 fun rememberWindowLayoutInfo(): WindowLayoutInfo? {
     val context = LocalContext.current
     val activity = context as? Activity ?: return null
-    val info by produceState<WindowLayoutInfo?>(initialValue = null, activity) {
+    var info by remember(activity) { mutableStateOf<WindowLayoutInfo?>(null) }
+    LaunchedEffect(activity) {
         WindowInfoTracker.getOrCreate(activity)
             .windowLayoutInfo(activity)
-            .collectLatest { value = it }
+            .collect { layoutInfo ->
+                info = layoutInfo
+            }
     }
     return info
 }

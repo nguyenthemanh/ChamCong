@@ -46,6 +46,7 @@ import app.chamcong.ui.theme.AccentRed
 import app.chamcong.ui.theme.ChipIdle
 import app.chamcong.ui.theme.SheetLine
 import app.chamcong.ui.theme.SheetMuted
+import app.chamcong.ui.theme.rememberThemeIcons
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -129,6 +130,7 @@ private fun MonthSnapList(
     val scope = rememberCoroutineScope()
     var suppressSelect by remember { mutableStateOf(false) }
     val structureKey = sorted.joinToString("|") { "${it.year}-${it.month}" }
+    val icons = rememberThemeIcons()
 
     LaunchedEffect(safeSelected, structureKey) {
         suppressSelect = true
@@ -240,7 +242,7 @@ private fun MonthSnapList(
                             modifier = Modifier.size(28.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Close,
+                                imageVector = icons.close,
                                 contentDescription = deleteLabel,
                                 tint = AccentRed,
                                 modifier = Modifier.size(16.dp),

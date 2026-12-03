@@ -5,10 +5,10 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import android.app.Activity
 import app.chamcong.AppLocale
-import app.chamcong.BuildConfig
-import app.chamcong.UpdateChecker
-import app.chamcong.UpdateInstaller
+import app.chamcong.cloud.CloudAccountState
+import app.chamcong.cloud.CloudAccountSync
 import app.chamcong.data.AttendanceRepository
 import app.chamcong.data.CalendarFactory
 import app.chamcong.data.DayEntry
@@ -16,6 +16,7 @@ import app.chamcong.data.MonthKey
 import app.chamcong.data.MonthSummary
 import app.chamcong.data.PaySettings
 import app.chamcong.data.SheetLabelFactory
+import app.chamcong.data.daysInFillRange
 import app.chamcong.export.ExportFormat
 import app.chamcong.export.ReportExporter
 import app.chamcong.ui.i18n.Strings
@@ -46,7 +47,6 @@ data class ReportUiState(
     val showSettings: Boolean = false,
     val showShare: Boolean = false,
     val exporting: Boolean = false,
-    val updateStatus: String? = null,
 )
 
 sealed interface ShareEvent {
@@ -57,6 +57,8 @@ sealed interface ShareEvent {
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReportViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = AttendanceRepository(app)
+    private val cloudSync = CloudAccountSync(app, repo, viewModelScope)
+    val cloudAccount: StateFlow<CloudAccountState> = cloudSync.state
 
     private val selectedMonth = MutableStateFlow(MonthKey.current())
     /** Optimistic month list while deleting — avoids khung tháng nháy 1 frame. */
@@ -64,8 +66,6 @@ class ReportViewModel(app: Application) : AndroidViewModel(app) {
     private val showSettings = MutableStateFlow(false)
     private val showShare = MutableStateFlow(false)
     private val exporting = MutableStateFlow(false)
-    private val updateStatus = MutableStateFlow<String?>(null)
-    private var autoUpdateStarted = false
 
     private val _shareEvents = MutableSharedFlow<ShareEvent>(extraBufferCapacity = 1)
     val shareEvents = _shareEvents.asSharedFlow()
@@ -82,7 +82,6 @@ class ReportViewModel(app: Application) : AndroidViewModel(app) {
         val settingsOpen: Boolean,
         val shareOpen: Boolean,
         val exporting: Boolean,
-        val updateStatus: String?,
     )
 
     /**
@@ -105,8 +104,8 @@ class ReportViewModel(app: Application) : AndroidViewModel(app) {
             val shown = override ?: months
             Core(month, shown, entries, settings, setupDone)
         },
-        combine(showSettings, showShare, exporting, updateStatus) { s, sh, e, u ->
-            Dialogs(s, sh, e, u)
+        combine(showSettings, showShare, exporting) { s, sh, e ->
+            Dialogs(s, sh, e)
         },
     ) { core, dialogs ->
         val rows = CalendarFactory.buildRows(core.month, core.entries, core.settings.sheetLanguage)
@@ -121,7 +120,6 @@ class ReportViewModel(app: Application) : AndroidViewModel(app) {
             showSettings = dialogs.settingsOpen,
             showShare = dialogs.shareOpen,
             exporting = dialogs.exporting,
-            updateStatus = dialogs.updateStatus,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -132,43 +130,6 @@ class ReportViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             repo.ensureMonth(MonthKey.current())
-        }
-    }
-
-    /** Call once UI is ready — checks GitHub release, downloads & installs if newer. */
-    fun startAutoUpdateIfNeeded() {
-        if (autoUpdateStarted) return
-        autoUpdateStarted = true
-        viewModelScope.launch {
-            val strings = Strings.of(uiState.value.settings.language)
-            try {
-                updateStatus.value = strings.updateChecking
-                val result = withContext(Dispatchers.IO) {
-                    UpdateChecker.check(BuildConfig.VERSION_NAME)
-                }
-                if (!result.newer) {
-                    updateStatus.value = null
-                    return@launch
-                }
-                val apkUrl = result.apkUrl
-                if (apkUrl.isNullOrBlank()) {
-                    updateStatus.value = strings.updateNoApk.format(result.tagName)
-                    return@launch
-                }
-                updateStatus.value = strings.updateFound.format(result.tagName)
-                val app = getApplication<Application>()
-                val file = withContext(Dispatchers.IO) {
-                    UpdateChecker.downloadApk(app, apkUrl) { pct ->
-                        updateStatus.value = strings.updateDownloading.format(pct)
-                    }
-                }
-                updateStatus.value = strings.updateInstalling
-                UpdateInstaller.installApk(app, file, strings.updateNeedInstallPerm)
-                updateStatus.value = null
-            } catch (_: Exception) {
-                // Silent on launch — user can still check manually in Settings.
-                updateStatus.value = null
-            }
         }
     }
 
@@ -242,6 +203,29 @@ class ReportViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Điền tên công trường vào khoảng ngày kéo chọn [fromDay]…[toDay] (gồm hai đầu). */
+    fun fillSiteRange(site: String, fromDay: Int, toDay: Int) {
+        val name = site.trim()
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            val state = uiState.value
+            val want = daysInFillRange(fromDay, toDay).toSet()
+            val updates = state.rows
+                .filter { it.day in want }
+                .map { row ->
+                    DayEntry(
+                        day = row.day,
+                        site = name,
+                        hasFlag = row.entry.hasFlag,
+                        overtimeMinutes = row.entry.overtimeMinutes,
+                    )
+                }
+            if (updates.isNotEmpty()) {
+                repo.updateEntries(state.selectedMonth, updates)
+            }
+        }
+    }
+
     fun openSettings(open: Boolean) {
         showSettings.value = open
     }
@@ -250,10 +234,70 @@ class ReportViewModel(app: Application) : AndroidViewModel(app) {
         showShare.value = open
     }
 
+    fun signInGoogle(activity: Activity) {
+        viewModelScope.launch {
+            val strings = Strings.of(uiState.value.settings.language)
+            val result = cloudSync.signIn(activity)
+            result.onSuccess {
+                cloudSync.setMessage(strings.cloudRestored)
+                // Refresh selected month after import may have changed month list.
+                val months = repo.knownMonths.first()
+                if (months.isNotEmpty() && selectedMonth.value !in months) {
+                    selectedMonth.value = months.last()
+                }
+            }.onFailure { e ->
+                val msg = when (e.message) {
+                    "missing_firebase_config" -> strings.cloudNeedConfig
+                    else -> strings.cloudSignInFail.format(e.message ?: e.javaClass.simpleName)
+                }
+                cloudSync.setMessage(msg)
+            }
+        }
+    }
+
+    fun signOutGoogle() {
+        viewModelScope.launch {
+            val strings = Strings.of(uiState.value.settings.language)
+            cloudSync.signOut()
+                .onSuccess { cloudSync.setMessage(strings.cloudSignedOut) }
+                .onFailure {
+                    cloudSync.setMessage(
+                        strings.cloudSignInFail.format(it.message ?: it.javaClass.simpleName),
+                    )
+                }
+        }
+    }
+
+    fun syncGoogleNow() {
+        viewModelScope.launch {
+            val strings = Strings.of(uiState.value.settings.language)
+            cloudSync.syncNow()
+                .onSuccess {
+                    cloudSync.setMessage(strings.cloudRestored)
+                    val months = repo.knownMonths.first()
+                    if (months.isNotEmpty() && selectedMonth.value !in months) {
+                        selectedMonth.value = months.last()
+                    }
+                }
+                .onFailure {
+                    cloudSync.setMessage(
+                        strings.cloudSignInFail.format(it.message ?: it.javaClass.simpleName),
+                    )
+                }
+        }
+    }
+
+    /** Keep on main sheet: flush newest local data to Google cloud if signed in. */
+    fun keepAndSync() {
+        viewModelScope.launch {
+            cloudSync.flushPushNow()
+        }
+    }
+
     fun saveSettings(settings: PaySettings) {
         viewModelScope.launch {
             repo.updateSettings(settings)
-            AppLocale.apply(settings.language)
+            AppLocale.apply(getApplication(), settings.language, settings.uiStyle)
             showSettings.value = false
         }
     }
@@ -261,8 +305,7 @@ class ReportViewModel(app: Application) : AndroidViewModel(app) {
     fun completeFirstSetup(settings: PaySettings) {
         viewModelScope.launch {
             repo.completeFirstSetup(settings)
-            AppLocale.apply(settings.language)
-            startAutoUpdateIfNeeded()
+            AppLocale.apply(getApplication(), settings.language, settings.uiStyle)
         }
     }
 
@@ -272,8 +315,6 @@ class ReportViewModel(app: Application) : AndroidViewModel(app) {
             selectedMonth.value = MonthKey.current()
             showSettings.value = false
             showShare.value = false
-            updateStatus.value = null
-            autoUpdateStarted = false
             repo.ensureMonth(MonthKey.current())
         }
     }

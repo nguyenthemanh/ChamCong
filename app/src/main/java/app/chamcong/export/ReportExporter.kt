@@ -21,6 +21,25 @@ import java.io.FileOutputStream
 
 enum class ExportFormat { PDF, JPG }
 
+/** Safe file base: region sheet title + month tab label (e.g. 月報報告書_12月_2026). */
+private fun exportFileBase(title: String, monthPart: String): String {
+    fun scrub(raw: String): String =
+        raw.trim()
+            .replace(Regex("""[\\/:*?"<>|]+"""), "_")
+            .replace(Regex("""\s+"""), "_")
+            .replace(Regex("_+"), "_")
+            .trim('_')
+    val t = scrub(title).ifBlank { "report" }
+    val m = scrub(monthPart).ifBlank {
+        "month"
+    }
+    return "${t}_$m"
+}
+
+/**
+ * Print/share renderer — always the classic full timesheet.
+ * In-app [PaySettings.uiStyle] themes must NOT change export layout or omit fields.
+ */
 object ReportExporter {
 
     fun export(
@@ -33,7 +52,11 @@ object ReportExporter {
     ): File {
         val bitmap = renderBitmap(month, rows, summary, settings)
         val dir = File(context.cacheDir, "share").apply { mkdirs() }
-        val base = "geppo_${month.year}_${month.month.toString().padStart(2, '0')}"
+        val sheet = SheetLabelFactory.of(settings.sheetLanguage)
+        val base = exportFileBase(
+            title = settings.resolvedSheetTitle(),
+            monthPart = sheet.tabLabel(month),
+        )
         return when (format) {
             ExportFormat.JPG -> {
                 val file = File(dir, "$base.jpg")

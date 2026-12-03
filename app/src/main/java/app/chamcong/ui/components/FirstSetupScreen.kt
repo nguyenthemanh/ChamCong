@@ -1,13 +1,20 @@
 package app.chamcong.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -15,63 +22,97 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.chamcong.data.AppLanguage
 import app.chamcong.data.PaySettings
 import app.chamcong.data.SheetLabelFactory
 import app.chamcong.ui.i18n.Strings
-import app.chamcong.ui.theme.AccentGreen
+import app.chamcong.ui.theme.LocalUiTheme
 import app.chamcong.ui.theme.SheetInk
 import app.chamcong.ui.theme.SheetMuted
+import app.chamcong.ui.theme.liquidPageBrush
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Full-screen first-run setup — One UI–style grouped cards. */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun FirstSetupScreen(
     initial: PaySettings,
     onFinish: (PaySettings) -> Unit,
 ) {
-    var name by remember { mutableStateOf(initial.employeeName) }
-    var kana by remember { mutableStateOf(initial.employeeNameKana) }
-    var salaryEnabled by remember { mutableStateOf(initial.salaryEnabled) }
-    var overtimeEnabled by remember { mutableStateOf(initial.overtimeEnabled) }
-    var flagEnabled by remember { mutableStateOf(initial.flagEnabled) }
-    var salaryFolderOpen by remember { mutableStateOf(initial.salaryEnabled) }
-    var flagFolderOpen by remember { mutableStateOf(initial.flagEnabled) }
-    var wage by remember { mutableStateOf(initial.dailyWageYen.toString()) }
-    var ot by remember { mutableStateOf(initial.overtimeHourYen.toString()) }
-    var flagBonus by remember { mutableStateOf(initial.flagBonusYen.toString()) }
-    var deduction by remember { mutableStateOf(initial.monthlyDeductionYen.toString()) }
-    var flagOn by remember { mutableStateOf(initial.flagLabelOn) }
-    var flagOff by remember { mutableStateOf(initial.flagLabelOff) }
+    val nameDemo = "NGUYEN VAN A"
+    val kanaDemoDefault = PaySettings().employeeNameKana
+    var name by remember {
+        mutableStateOf(initial.employeeName.trim().ifBlank { nameDemo })
+    }
+    var kana by remember {
+        mutableStateOf(
+            initial.employeeNameKana.trim().let { raw ->
+                if (raw.isBlank() || raw == kanaDemoDefault) {
+                    SheetLabelFactory.of(initial.sheetLanguage).nameReadingExample
+                } else {
+                    raw
+                }
+            },
+        )
+    }
     var language by remember { mutableStateOf(initial.language) }
     var sheetLanguage by remember { mutableStateOf(initial.sheetLanguage) }
     var sheetTitle by remember { mutableStateOf(initial.sheetTitleCustom) }
 
     val live = Strings.of(language)
     val sheet = SheetLabelFactory.of(sheetLanguage)
-    val currency = sheet.currencySuffix
+    val imeVisible = WindowInsets.isImeVisible
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val titleBring = remember { BringIntoViewRequester() }
+    val nameBring = remember { BringIntoViewRequester() }
+    val kanaBring = remember { BringIntoViewRequester() }
+
+    fun bringWhenFocused(requester: BringIntoViewRequester): Modifier =
+        Modifier
+            .bringIntoViewRequester(requester)
+            .onFocusEvent { state ->
+                if (state.isFocused) {
+                    scope.launch {
+                        delay(120)
+                        requester.bringIntoView()
+                    }
+                }
+            }
 
     fun applyRegionExamples(from: AppLanguage, to: AppLanguage) {
         if (from == to) return
         val prev = SheetLabelFactory.of(from)
         val next = SheetLabelFactory.of(to)
-        if (flagOn.isBlank() || flagOn == prev.drivingOn) flagOn = next.drivingOn
-        if (flagOff.isBlank() || flagOff == prev.driving) flagOff = next.driving
-        if (kana.isBlank() || kana == prev.nameReadingExample) kana = next.nameReadingExample
+        if (kana.isBlank() || kana == prev.nameReadingExample || kana == kanaDemoDefault) {
+            kana = next.nameReadingExample
+        }
     }
 
+    val theme = LocalUiTheme.current
     Column(
+        // imePadding kept — prior bar/Fold cover keyboard fix.
         modifier = Modifier
             .fillMaxSize()
-            .background(SettingsPageBg)
+            .then(
+                if (theme.layout.glass) {
+                    Modifier.background(liquidPageBrush(theme.settingsPageBg))
+                } else {
+                    Modifier.background(theme.settingsPageBg)
+                },
+            )
             .statusBarsPadding()
-            .navigationBarsPadding()
+            .imePadding()
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Text(
@@ -90,7 +131,8 @@ fun FirstSetupScreen(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scroll)
+                .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SettingsSectionLabel(live.sectionLanguage)
@@ -131,6 +173,7 @@ fun FirstSetupScreen(
                     label = live.sheetTitle,
                     placeholder = sheet.title,
                     supporting = live.sheetTitleHint.format(sheet.title),
+                    modifier = bringWhenFocused(titleBring),
                 )
             }
 
@@ -140,132 +183,54 @@ fun FirstSetupScreen(
                     value = name,
                     onValueChange = { name = it },
                     label = live.name,
-                    placeholder = "NGUYEN VAN A",
+                    placeholder = nameDemo,
+                    exampleValue = nameDemo,
+                    modifier = bringWhenFocused(nameBring),
                 )
                 SettingsTextField(
                     value = kana,
                     onValueChange = { kana = it },
                     label = live.nameKana,
                     placeholder = sheet.nameReadingExample,
-                    supporting = sheet.nameReadingExample,
+                    exampleValue = sheet.nameReadingExample,
+                    modifier = bringWhenFocused(kanaBring),
                 )
             }
 
-            SettingsSectionLabel(live.sectionFeatures)
-            SettingsCard {
-                SettingsSwitchRow(
-                    title = live.salaryEnabled,
-                    hint = live.salaryEnabledHint,
-                    checked = salaryEnabled,
-                    onCheckedChange = {
-                        salaryEnabled = it
-                        salaryFolderOpen = it
-                    },
-                )
-                if (salaryEnabled) {
-                    SettingsCardDivider()
-                    SettingsFolderRow(
-                        title = live.salaryFolder,
-                        openTitle = live.salaryFolderOpen,
-                        open = salaryFolderOpen,
-                        onToggle = { salaryFolderOpen = !salaryFolderOpen },
-                    ) {
-                        SettingsNumberField(wage, { wage = it }, live.dailyWageLabel(currency))
-                        if (overtimeEnabled) {
-                            SettingsNumberField(ot, { ot = it }, live.overtimeHourLabel(currency))
-                        }
-                        SettingsNumberField(
-                            deduction,
-                            { deduction = it },
-                            live.monthlyDeductionLabel(currency),
-                            supporting = live.monthlyDeductionHintText(currency),
-                        )
-                        if (flagEnabled) {
-                            SettingsNumberField(
-                                value = flagBonus,
-                                onChange = { flagBonus = it },
-                                label = live.flagBonusLabel(currency),
-                                supporting = live.flagBonusHint.format(
-                                    flagOn.ifBlank { sheet.drivingOn },
-                                ),
-                            )
-                        }
-                    }
-                }
-
-                SettingsCardDivider()
-                SettingsSwitchRow(
-                    title = live.overtimeEnabled,
-                    hint = live.overtimeEnabledHint,
-                    checked = overtimeEnabled,
-                    onCheckedChange = { overtimeEnabled = it },
-                )
-
-                SettingsCardDivider()
-                SettingsSwitchRow(
-                    title = live.flagEnabled,
-                    hint = live.flagEnabledHint,
-                    checked = flagEnabled,
-                    onCheckedChange = {
-                        flagEnabled = it
-                        flagFolderOpen = it
-                    },
-                )
-                if (flagEnabled) {
-                    SettingsCardDivider()
-                    SettingsFolderRow(
-                        title = live.flagFolder,
-                        openTitle = live.flagFolderOpen,
-                        open = flagFolderOpen,
-                        onToggle = { flagFolderOpen = !flagFolderOpen },
-                    ) {
-                        SettingsTextField(
-                            value = flagOn,
-                            onValueChange = { flagOn = it },
-                            label = live.flagLabelOn,
-                            placeholder = sheet.drivingOn,
-                            supporting = live.flagLabelOnHint.format(sheet.drivingOn),
-                        )
-                        SettingsTextField(
-                            value = flagOff,
-                            onValueChange = { flagOff = it },
-                            label = live.flagLabelOff,
-                            placeholder = sheet.driving,
-                            supporting = live.flagLabelOffHint.format(sheet.driving),
-                        )
-                    }
-                }
-            }
         }
 
-        Button(
-            onClick = {
-                val region = SheetLabelFactory.of(sheetLanguage)
-                onFinish(
-                    PaySettings(
-                        employeeName = name.trim().ifBlank { "NGUYEN VAN A" },
-                        employeeNameKana = kana.trim().ifBlank { region.nameReadingExample },
-                        salaryEnabled = salaryEnabled,
-                        overtimeEnabled = overtimeEnabled,
-                        flagEnabled = flagEnabled,
-                        dailyWageYen = wage.toLongOrNull() ?: 0L,
-                        overtimeHourYen = ot.toLongOrNull() ?: 0L,
-                        flagBonusYen = flagBonus.toLongOrNull() ?: 0L,
-                        monthlyDeductionYen = deduction.toLongOrNull() ?: 0L,
-                        flagLabelOn = flagOn.trim().ifBlank { region.drivingOn },
-                        flagLabelOff = flagOff.trim().ifBlank { region.driving },
-                        language = language,
-                        sheetLanguage = sheetLanguage,
-                        sheetTitleCustom = sheetTitle.trim(),
-                    ),
-                )
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 10.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = AccentGreen),
-        ) {
-            Text(live.setupContinue, fontWeight = FontWeight.Bold)
+        // Same idea as timesheet footer: free vertical space while typing on bar phones.
+        if (!imeVisible) {
+            Button(
+                onClick = {
+                    val region = SheetLabelFactory.of(sheetLanguage)
+                    onFinish(
+                        PaySettings(
+                            employeeName = name.trim().ifBlank { "NGUYEN VAN A" },
+                            employeeNameKana = kana.trim().ifBlank { region.nameReadingExample },
+                            salaryEnabled = false,
+                            overtimeEnabled = false,
+                            flagEnabled = false,
+                            dailyWageYen = initial.dailyWageYen,
+                            overtimeHourYen = initial.overtimeHourYen,
+                            flagBonusYen = initial.flagBonusYen,
+                            monthlyDeductionYen = initial.monthlyDeductionYen,
+                            flagLabelOn = region.drivingOn,
+                            flagLabelOff = region.driving,
+                            language = language,
+                            sheetLanguage = sheetLanguage,
+                            sheetTitleCustom = sheetTitle.trim(),
+                        ),
+                    )
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(top = 10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = theme.accent),
+            ) {
+                Text(live.setupContinue, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

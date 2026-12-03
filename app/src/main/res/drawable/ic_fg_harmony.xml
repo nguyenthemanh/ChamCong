@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Steel panel -->
+    <path
+        android:fillColor="#E4EBE7"
+        android:pathData="M30,26h48v56H30z" />
+    <path
+        android:fillColor="#7E9088"
+        android:pathData="M30,26h48v4H30zM30,78h48v4H30z" />
+    <!-- Magenta geometry -->
+    <path
+        android:fillColor="#E1067B"
+        android:pathData="M54,36l16,16 -16,16 -16,-16z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M48,52l4,4 8,-9 2,2 -10,11 -6,-6z" />
+</vector>

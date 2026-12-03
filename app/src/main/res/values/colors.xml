@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#6A7380</color>
+    <color name="ic_launcher_background">#E8E1D4</color>
+    <color name="ic_launcher_bg_default">#6A7380</color>
+    <color name="ic_launcher_bg_sheet">#E8E1D4</color>
+    <color name="ic_launcher_bg_ios">#E8ECF4</color>
+    <color name="ic_launcher_bg_one_ui">#D6E2F4</color>
+    <color name="ic_launcher_bg_harmony">#D2DAD6</color>
+    <color name="ic_launcher_bg_minimal">#FAFAFA</color>
     <color name="sheet_paper">#F7F4EE</color>
     <color name="sheet_ink">#1C1B19</color>
 </resources>

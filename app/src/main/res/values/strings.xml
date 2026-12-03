@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Chấm công</string>
+    <!-- Fixed labels for launcher aliases (do not localize these keys). -->
+    <string name="app_name_vi" translatable="false">Chấm công</string>
+    <string name="app_name_ja" translatable="false">月報</string>
+    <string name="app_name_ko" translatable="false">출근부</string>
+    <string name="app_name_zh_tw" translatable="false">出勤表</string>
+    <string name="app_name_en" translatable="false">Attendance</string>
 </resources>

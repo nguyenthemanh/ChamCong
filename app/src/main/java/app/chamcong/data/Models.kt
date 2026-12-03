@@ -1,5 +1,6 @@
 package app.chamcong.data
 
+import app.chamcong.ui.theme.AppUiStyle
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -49,6 +50,13 @@ data class DayRow(
     val isSaturday: Boolean get() = dayOfWeek == DayOfWeek.SATURDAY
 }
 
+/** Inclusive day numbers for a drag-fill range (order of ends does not matter). */
+fun daysInFillRange(fromDay: Int, toDay: Int): List<Int> {
+    val a = minOf(fromDay, toDay)
+    val b = maxOf(fromDay, toDay)
+    return (a..b).toList()
+}
+
 /**
  * Rates mirror Excel 月報報告書:
  * workPay = workDays * dailyWage
@@ -62,11 +70,11 @@ data class PaySettings(
     val employeeName: String = "NGUYEN VAN A",
     val employeeNameKana: String = "グエン・ヴァン・アー",
     /** When false, app only counts work days — no pay estimate UI. */
-    val salaryEnabled: Boolean = true,
+    val salaryEnabled: Boolean = false,
     /** When false, hide overtime column / picker / OT pay. */
-    val overtimeEnabled: Boolean = true,
+    val overtimeEnabled: Boolean = false,
     /** When false, hide day-flag column, chips, and related settings. */
-    val flagEnabled: Boolean = true,
+    val flagEnabled: Boolean = false,
     val dailyWageYen: Long = 0L,
     val overtimeHourYen: Long = 0L,
     val flagBonusYen: Long = 0L,
@@ -81,6 +89,8 @@ data class PaySettings(
     val sheetLanguage: AppLanguage = AppLanguage.JA,
     /** Blank = default title for [sheetLanguage] (e.g. 月報報告書). */
     val sheetTitleCustom: String = "",
+    /** App shell look (report + settings). */
+    val uiStyle: AppUiStyle = AppUiStyle.DEFAULT,
 ) {
     fun resolvedSheetTitle(): String =
         sheetTitleCustom.trim().ifBlank {

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Soft large card -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,28h60a16,16 0,0 1,16 16v20a16,16 0,0 1,-16 16H24a16,16 0,0 1,-16 -16V44a16,16 0,0 1,16 -16z" />
+    <path
+        android:fillColor="#0261BE"
+        android:pathData="M36,44h36a8,8 0,0 1,8 8v4a8,8 0,0 1,-8 8H36a8,8 0,0 1,-8 -8v-4a8,8 0,0 1,8 -8z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M46,54l4.5,4.5 10,-11 2.5,2.2 -12.5,14 -7,-7z" />
+    <path
+        android:fillColor="#A9CEFF"
+        android:pathData="M32,72h44a6,6 0,0 1,0 12H32a6,6 0,0 1,0 -12z" />
+</vector>

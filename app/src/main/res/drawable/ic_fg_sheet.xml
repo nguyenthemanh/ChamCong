@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Warm paper sheet -->
+    <path
+        android:fillColor="#F7F4EE"
+        android:pathData="M30,24h48a4,4 0,0 1,4 4v52a4,4 0,0 1,-4 4H30a4,4 0,0 1,-4 -4V28a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#D7D0C4"
+        android:pathData="M36,38h36v3H36zM36,48h28v3H36zM36,58h32v3H36z" />
+    <!-- Forest seal -->
+    <path
+        android:fillColor="#2F6B4F"
+        android:pathData="M70,62m-14,0a14,14 0,1 1,28 0a14,14 0,1 1,-28 0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M64,62.5l4,4 8,-10 2.5,2 -10.5,13 -6.5,-6.5z" />
+</vector>
